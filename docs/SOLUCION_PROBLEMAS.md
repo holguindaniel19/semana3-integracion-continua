@@ -79,11 +79,29 @@ Llenen esta ficha con el fallo provocado en GitHub Actions/CircleCI (ver `CHECKL
 | **Prevención** | ___ |
 | **Evidencia** | Enlace al run fallido ___ y al run corregido ___ |
 
+## 8. (Entrega 3) CircleCI no publica: faltan las credenciales de Docker Hub
+
+| | |
+|---|---|
+| **Síntoma** | `build-test` en verde, pero el job `publicar` falla en "Comprobar credenciales de Docker Hub": `Faltan DOCKERHUB_USERNAME y/o DOCKERHUB_TOKEN`. |
+| **Causa** | Las variables no estaban creadas en *Project Settings → Environment Variables* de CircleCI. |
+| **Solución** | Crear un *Personal access token* (Read & Write) en Docker Hub y agregar `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN` en CircleCI; *Rerun workflow from failed*. |
+| **Prevención** | El job revisa las variables antes de publicar y dice exactamente qué falta. Los secretos nunca van en el repositorio. |
+| **Evidencia** | Captura del job en rojo (06/12/2026) y del rerun en verde. |
+
+## 9. (Entrega 3) Docker Hub rechaza el login: `malformed HTTP Authorization header`
+
+| | |
+|---|---|
+| **Síntoma** | En "Build y push a Docker Hub": `Error response from daemon: Get "https://registry-1.docker.io/v2/": unknown: malformed HTTP Authorization header`. |
+| **Causa** | El valor de usuario o token pegado en CircleCI traía caracteres de más (espacio, salto de línea, comillas o el correo en lugar del usuario). |
+| **Solución** | Borrar y volver a crear `DOCKERHUB_USERNAME` (`danielholguin19`) y `DOCKERHUB_TOKEN` (token nuevo) en CircleCI, sin espacios ni comillas, y *Rerun workflow from start*. El run del 06/12/2026 23:39 UTC sobre `63f9563` quedó en verde (`build-test` 37 s, `publicar` 44 s). |
+| **Prevención** | Después se agregó a `.circleci/config.yml` una limpieza de los valores (`tr -d '[:space:]"'`) antes de `docker login`, y el job imprime el usuario y el largo del token (sin mostrarlo). Además, el primer token quedó visible en una captura y se revocó: nunca mostrar tokens en capturas. |
+| **Evidencia** | Captura del error (run de las 23:34 UTC), captura del historial de CircleCI con los dos runs fallidos y el exitoso, e imagen `danielholguin19/api-productos` en Docker Hub. |
+
 ---
 
 ### Otros que pueden aparecer en la entrega 3 (agréguenlos solo si les pasan)
-- **CircleCI no publica**: el job `publicar` termina con "Faltan DOCKERHUB_USERNAME y/o DOCKERHUB_TOKEN" → crear un
-  *Access Token* en Docker Hub y agregar las dos variables en CircleCI.
 - **CircleCI no corre en la etiqueta**: los jobs necesitan `filters: tags:`; ya está en `.circleci/config.yml`.
 - **Los secretos no llegan a un PR desde un fork** en GitHub Actions → el workflow usa valores de prueba por defecto.
 - **El webhook de GitHub no llega a Jenkins local** (sin IP pública) → se deja `pollSCM` de respaldo.
