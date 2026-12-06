@@ -99,6 +99,16 @@ Llenen esta ficha con el fallo provocado en GitHub Actions/CircleCI (ver `CHECKL
 | **Prevención** | Después se agregó a `.circleci/config.yml` una limpieza de los valores (`tr -d '[:space:]"'`) antes de `docker login`, y el job imprime el usuario y el largo del token (sin mostrarlo). Además, el primer token quedó visible en una captura y se revocó: nunca mostrar tokens en capturas. |
 | **Evidencia** | Captura del error (run de las 23:34 UTC), captura del historial de CircleCI con los dos runs fallidos y el exitoso, e imagen `danielholguin19/api-productos` en Docker Hub. |
 
+## 10. (Entrega 3) Jenkins choca con el stack local: `container name "/database" is already in use`
+
+| | |
+|---|---|
+| **Síntoma** | Builds #5, #6 y #7 de Jenkins en rojo en la etapa *Test* (menos de 1 s): `Conflict. The container name "/database" is already in use` y `PRUEBA FALLIDA: docker compose up no pudo iniciar los servicios`. |
+| **Causa** | Jenkins usa el Docker del mismo equipo. El stack local (`docker compose up` de la entrega 1) estaba corriendo y `docker-compose.yml` fijaba `container_name: database` y `api-app`, que solo pueden existir una vez por equipo. `COMPOSE_PROJECT_NAME` separa redes y volúmenes, pero no los `container_name`. |
+| **Solución** | `container_name: ${DB_CONTAINER_NAME:-database}` y `${API_CONTAINER_NAME:-api-app}` en el compose; el `Jenkinsfile` define `ci-database` y `ci-api-app`. En local los nombres no cambian. Probado: la prueba pasa en 19 s con el stack local encendido. |
+| **Prevención** | No fijar nombres de contenedor iguales en entornos que comparten el mismo Docker; la prueba de integración busca los contenedores dentro de la red del proyecto de CI. |
+| **Evidencia** | Stage View con #5–#7 fallidos, log de consola del #7, commit de la corrección ___ y el build siguiente en verde. |
+
 ---
 
 ### Otros que pueden aparecer en la entrega 3 (agréguenlos solo si les pasan)

@@ -20,6 +20,9 @@ pipeline {
         COMPOSE_PROJECT_NAME = 'ci-productos'   // evita mezclar los contenedores de CI con los locales
         POSTGRES_DB          = 'productos_db'
         API_PORT             = '8090'
+        // Jenkins comparte el Docker del equipo: nombres distintos a los del stack local (api-app, database)
+        API_CONTAINER_NAME   = 'ci-api-app'
+        DB_CONTAINER_NAME    = 'ci-database'
         // Una sola vez: crea POSTGRES_CREDS_USR y POSTGRES_CREDS_PSW (enmascaradas en el log)
         POSTGRES_CREDS       = credentials('postgres-credentials')
     }
