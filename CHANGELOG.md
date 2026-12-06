@@ -12,12 +12,6 @@ Cada versión tiene su etiqueta en GitHub (`git tag`), que apunta al commit indi
 
 ## [Sin publicar]
 
-### Corregido
-- Jenkins fallaba en la etapa *Test* si el stack local estaba encendido (`container name "/database" is already
-  in use`). Los nombres de contenedor ahora se configuran con `DB_CONTAINER_NAME` y `API_CONTAINER_NAME`
-  (por defecto `database` y `api-app`); Jenkins usa `ci-database` y `ci-api-app`.
-- CircleCI limpia espacios y comillas del usuario y token de Docker Hub antes del `docker login`.
-
 ## [1.2.0] - 2026-12-06 · Entrega 3
 
 ### Agregado
@@ -36,6 +30,12 @@ Cada versión tiene su etiqueta en GitHub (`git tag`), que apunta al commit indi
   pruebas se archiva como artefacto y, si el build falla, se muestran los logs de los contenedores.
 - `jenkins/Dockerfile`: se agrega el plugin `timestamper`.
 - El workflow de GitHub Actions ahora prueba los dos contenedores (antes solo construía la imagen).
+
+### Corregido
+- Jenkins fallaba en la etapa *Test* si el stack local estaba encendido (`container name "/database" is already
+  in use`). Los nombres de contenedor ahora se configuran con `DB_CONTAINER_NAME` y `API_CONTAINER_NAME`
+  (por defecto `database` y `api-app`); Jenkins usa `ci-database` y `ci-api-app`.
+- CircleCI limpia espacios y comillas del usuario y token de Docker Hub antes del `docker login`.
 
 ## [1.1.1] - 2026-11-22
 
