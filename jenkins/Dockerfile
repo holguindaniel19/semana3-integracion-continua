@@ -15,5 +15,5 @@ RUN apt-get update && apt-get install -y ca-certificates curl gnupg \
 
 USER jenkins
 
-# Plugins: Git, GitHub, Pipeline, Docker Pipeline, Credentials Binding y vista de etapas
-RUN jenkins-plugin-cli --plugins git github workflow-aggregator docker-workflow credentials-binding pipeline-stage-view
+# Plugins: Git, GitHub, Pipeline, Docker Pipeline, Credentials Binding, vista de etapas y marcas de tiempo
+RUN jenkins-plugin-cli --plugins git github workflow-aggregator docker-workflow credentials-binding pipeline-stage-view timestamper

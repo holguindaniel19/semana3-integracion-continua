@@ -1,0 +1,121 @@
+# Segundo servicio de CI en la nube (en lugar de Codeship): CircleCI.
+# Mismo flujo que Jenkins y GitHub Actions (build + prueba de integracion)
+# y, ademas, publica la imagen de la API en Docker Hub cuando el cambio llega a main o se crea una etiqueta vX.Y.Z.
+#
+# Variables que se configuran en CircleCI (Project Settings > Environment Variables):
+#   POSTGRES_USER, POSTGRES_PASSWORD   -> credenciales de la base de prueba (opcionales)
+#   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN -> usuario y Access Token de Docker Hub (para publicar)
+version: 2.1
+
+jobs:
+  build-test:
+    # Maquina virtual con Docker y Docker Compose ya instalados
+    machine:
+      image: ubuntu-2204:current
+    resource_class: medium
+    environment:
+      COMPOSE_PROJECT_NAME: ci-productos
+      POSTGRES_DB: productos_db
+      API_PORT: "8090"
+    steps:
+      - checkout
+
+      - run:
+          name: Credenciales de prueba (si no estan configuradas en CircleCI)
+          command: |
+            echo "export POSTGRES_USER=${POSTGRES_USER:-ci_user}" >> "$BASH_ENV"
+            echo "export POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-ci_password}" >> "$BASH_ENV"
+
+      - run:
+          name: Validar docker-compose y scripts
+          command: |
+            docker version
+            docker compose version
+            docker compose config -q
+            bash -n tests/test-comunicacion.sh
+
+      - run:
+          name: Build
+          command: |
+            docker compose build --pull api-app
+            docker compose pull database
+            docker image ls
+
+      - run:
+          name: Test de comunicacion API <-> PostgreSQL
+          command: |
+            set -o pipefail
+            mkdir -p resultados
+            bash tests/test-comunicacion.sh 2>&1 | tee resultados/resultado-pruebas.log
+
+      - run:
+          name: Logs de los contenedores (solo si falla)
+          when: on_fail
+          command: docker compose logs --no-color
+
+      - run:
+          name: Limpiar contenedores
+          when: always
+          command: docker compose down -v --remove-orphans
+
+      - store_artifacts:
+          path: resultados
+          destination: resultados
+
+  publicar:
+    # Construye la imagen final de la API y la sube a Docker Hub
+    docker:
+      - image: cimg/base:current
+    resource_class: medium
+    steps:
+      - checkout
+      - setup_remote_docker
+      - run:
+          name: Comprobar credenciales de Docker Hub
+          command: |
+            if [ -z "${DOCKERHUB_USERNAME:-}" ] || [ -z "${DOCKERHUB_TOKEN:-}" ]; then
+              echo "Faltan DOCKERHUB_USERNAME y/o DOCKERHUB_TOKEN en las variables del proyecto de CircleCI."
+              exit 1
+            fi
+      - run:
+          name: Build y push a Docker Hub
+          command: |
+            IMAGEN="$DOCKERHUB_USERNAME/api-productos"
+            CORTO="${CIRCLE_SHA1:0:7}"
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+            docker build \
+              --label org.opencontainers.image.source="$CIRCLE_REPOSITORY_URL" \
+              --label org.opencontainers.image.revision="$CIRCLE_SHA1" \
+              -t "$IMAGEN:$CORTO" .
+            docker push "$IMAGEN:$CORTO"
+
+            if [ -n "${CIRCLE_TAG:-}" ]; then
+              # Etiqueta de version: v1.2.0 -> 1.2.0
+              VERSION="${CIRCLE_TAG#v}"
+              docker tag "$IMAGEN:$CORTO" "$IMAGEN:$VERSION"
+              docker push "$IMAGEN:$VERSION"
+            fi
+            if [ "${CIRCLE_BRANCH:-}" = "main" ] || [ -n "${CIRCLE_TAG:-}" ]; then
+              docker tag "$IMAGEN:$CORTO" "$IMAGEN:latest"
+              docker push "$IMAGEN:latest"
+            fi
+            echo "Imagen publicada: https://hub.docker.com/r/$IMAGEN/tags"
+
+workflows:
+  ci:
+    jobs:
+      # Corre en todas las ramas, en los PR y tambien en etiquetas tipo v1.2.0
+      - build-test:
+          filters:
+            tags:
+              only: /^v\d+\.\d+\.\d+$/
+      # Solo publica si las pruebas pasaron, y solo desde main o desde una etiqueta de version
+      - publicar:
+          requires:
+            - build-test
+          filters:
+            branches:
+              only: main
+            tags:
+              only: /^v\d+\.\d+\.\d+$/

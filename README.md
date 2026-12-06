@@ -1,5 +1,8 @@
 # API de Productos con Docker
 
+[![CI - GitHub Actions](https://github.com/holguindaniel19/semana3-integracion-continua/actions/workflows/docker-build.yml/badge.svg)](https://github.com/holguindaniel19/semana3-integracion-continua/actions/workflows/docker-build.yml)
+[![CI - CircleCI](https://dl.circleci.com/status-badge/img/gh/holguindaniel19/semana3-integracion-continua/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/holguindaniel19/semana3-integracion-continua/tree/main)
+
 ## De qué trata
 Es una API REST sencilla para administrar productos (registrar, consultar y eliminar). Los datos se guardan en una base de datos PostgreSQL. Todo corre en **dos contenedores Docker** que se comunican entre sí.
 
@@ -89,5 +92,15 @@ Si el producto aparece ahí, la API (contenedor 1) guardó el dato en PostgreSQL
 ## 6. Detener
 ```bash
 docker compose down
-Prueba de disparo automático con Jenkins.
 ```
+
+## 7. Integración continua
+El mismo flujo (validar → build → prueba de integración `tests/test-comunicacion.sh`) corre en tres herramientas:
+
+| Herramienta | Archivo | Cuándo corre | Extra |
+|---|---|---|---|
+| Jenkins (local, en Docker) | `Jenkinsfile`, `jenkins/` | Webhook o revisión de GitHub cada ~2 min | Archiva el log de pruebas |
+| GitHub Actions | `.github/workflows/docker-build.yml` | Cada push y pull request | Archiva el log de pruebas |
+| CircleCI | `.circleci/config.yml` | Cada push, pull request y etiqueta `vX.Y.Z` | Publica la imagen en Docker Hub desde `main` y etiquetas |
+
+Historial de versiones: [CHANGELOG.md](CHANGELOG.md). Documentación de la entrega 3: carpeta [docs/](docs/).

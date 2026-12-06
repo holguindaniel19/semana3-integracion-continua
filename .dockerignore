@@ -8,3 +8,7 @@
 .env.*
 docker-compose.yml
 *.md
+.circleci
+docs
+jenkins
+tests

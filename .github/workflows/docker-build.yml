@@ -1,31 +1,76 @@
-name: Docker Build
+name: CI - Build y Test
 
-# Se ejecuta en cada push y en cada pull request
+# Primer servicio de CI en la nube (equivalente a Travis CI).
+# Se ejecuta en cada push, en cada pull request y tambien a mano desde la pestana Actions.
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+# Si llegan dos pushes seguidos a la misma rama, se cancela el build viejo.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE_PROJECT_NAME: ci-productos
+  POSTGRES_DB: productos_db
+  # Usuario y contrasena salen de los secretos del repositorio (Settings > Secrets > Actions).
+  # Si no existen (por ejemplo en un PR desde un fork) se usan valores solo para la prueba.
+  POSTGRES_USER: ${{ secrets.POSTGRES_USER || 'ci_user' }}
+  POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'ci_password' }}
+  API_PORT: "8090"
 
 jobs:
-  build:
+  build-test:
+    name: Build y prueba de integracion
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # 1. Descargar el codigo del repositorio
-      - name: Descargar codigo
+      - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. Configurar Docker Buildx
-      - name: Configurar Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      # 2. Revisar que los archivos de configuracion son validos
+      - name: Validar docker-compose y scripts
+        run: |
+          docker version
+          docker compose version
+          docker compose config -q
+          bash -n tests/test-comunicacion.sh
 
-      # 3 y 4. Construir la imagen de la API (si falla, el pipeline falla)
-      - name: Construir imagen de la API
-        uses: docker/build-push-action@v6
+      # 3. Construir las imagenes de los dos servicios (si falla, el pipeline falla)
+      - name: Build
+        run: |
+          docker compose build --pull api-app
+          docker compose pull database
+          docker image ls
+
+      # 4. Levantar los dos contenedores y probar API <-> PostgreSQL (misma prueba que Jenkins)
+      - name: Test de comunicacion API <-> PostgreSQL
+        run: bash tests/test-comunicacion.sh 2>&1 | tee resultado-pruebas.log
+
+      # 5. Si algo fallo, mostrar los logs de los contenedores para diagnosticar
+      - name: Logs de los contenedores (solo si falla)
+        if: failure()
+        run: docker compose logs --no-color
+
+      # 6. Guardar el log de las pruebas como evidencia descargable
+      - name: Guardar log de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          context: .
-          file: ./Dockerfile
-          push: false          # no se publica en Docker Hub
-          tags: api-app:ci
+          name: resultado-pruebas-${{ github.run_number }}
+          path: resultado-pruebas.log
+          if-no-files-found: ignore
 
-      # 5. Mensaje final si todo salio bien
-      - name: Todo correcto
-        run: echo "La imagen de la API se construyo correctamente"
+      # 7. Limpieza
+      - name: Limpiar contenedores
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+      - name: Resumen
+        if: success()
+        run: |
+          echo "### Build y pruebas correctos :white_check_mark:" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: \`${GITHUB_SHA::7}\` - Rama: \`${GITHUB_REF_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
