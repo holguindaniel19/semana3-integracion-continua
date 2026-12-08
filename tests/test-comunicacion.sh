@@ -50,7 +50,7 @@ RESPUESTA=$(curl_en_red -X POST http://api-app:8080/api/productos \
 CODIGO=$(echo "$RESPUESTA" | tail -n 1)
 CUERPO=$(echo "$RESPUESTA" | head -n 1)
 echo "Respuesta ($CODIGO): $CUERPO"
-[ "$CODIGO" = "200" ] || fallar "el POST debia responder 201 y respondio $CODIGO"
+[ "$CODIGO" = "201" ] || fallar "el POST debia responder 201 y respondio $CODIGO"
 ID=$(echo "$CUERPO" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
 [ -n "$ID" ] || fallar "no se pudo leer el id del producto creado"
 
